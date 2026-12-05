@@ -24,7 +24,7 @@
     .viewer{display:none}.viewer.show{display:block}.editor.hidden{display:none}.viewhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.viewtitle{font-size:20px;font-weight:700;overflow-wrap:anywhere}
     pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#111419;border:1px solid var(--line);border-radius:11px;padding:20px;min-height:180px;color:#e9edf2;font:14px/1.7 Consolas,"SFMono-Regular",monospace;overflow:auto}
     .meta{color:var(--muted);font-size:12px;margin-top:12px}.footer{text-align:center;color:#747d89;font-size:12px;margin-top:26px}.notice{color:#aeb6c1;font-size:12px;margin-top:15px}
-    .code-preview{margin-top:14px}.code-preview[hidden]{display:none}.code-preview-head{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}.code-preview pre{max-height:360px;min-height:0}.hljs{background:#111419!important;color:#e9edf2!important}
+    .code-preview{margin-top:14px}.code-preview[hidden]{display:none}.code-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-bottom:7px}.preview-actions{display:flex;align-items:center;gap:10px}.mini-button{padding:6px 10px;font-size:12px}.code-preview pre{max-height:360px;min-height:0}.hljs{background:#111419!important;color:#e9edf2!important}
     @media(max-width:620px){.wrap{padding-top:26px}.top{margin-bottom:30px}.toolbar{grid-template-columns:1fr}.panel{padding:14px}textarea{min-height:280px}.viewhead{align-items:flex-start;flex-direction:column}.urlrow{flex-direction:column}}
   </style>
 </head>
@@ -35,14 +35,14 @@
     <section class="panel editor" id="editor">
       <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option></select></div>
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
-      <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><span id="detectedLanguage">Detecting language…</span></div><pre><code id="codePreview"></code></pre></div>
+      <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
       <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
       <div class="error" id="error" role="alert"></div>
       <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
       <p class="notice">Pastes are public to anyone with the link. Don't store passwords, private information, or anything you wouldn't want shared.</p>
     </section>
     <section class="panel viewer" id="viewer">
-      <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="newPaste">New paste</button></div></div>
+      <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="exportPaste">Export image</button><button class="secondary" id="newPaste">New paste</button></div></div>
       <pre><code id="viewContent" class="hljs"></code></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
     </section>
     <footer class="footer">Keep it simple. Share what matters.</footer>
@@ -86,6 +86,43 @@
 
     const result = hljs.highlightAuto(source);
     return result.language ? result : null;
+  }
+
+  function escapeHtml(value) {
+    return value.replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  }
+  function exportCodeImage(source, title, language) {
+    const highlighted = detectAndHighlight(source);
+    const html = highlighted ? highlighted.value : escapeHtml(source);
+    const parsed = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+    const segments = [];
+    function collect(node, color) {
+      if (node.nodeType === Node.TEXT_NODE) { if(node.nodeValue) segments.push({text:node.nodeValue,color}); return; }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const c=node.classList; let next=color;
+      if(c.contains("hljs-comment")||c.contains("hljs-quote"))next="#8b949e";
+      else if(c.contains("hljs-string")||c.contains("hljs-attr"))next="#a5d6ff";
+      else if(c.contains("hljs-keyword")||c.contains("hljs-selector-tag")||c.contains("hljs-literal"))next="#ff7b72";
+      else if(c.contains("hljs-number")||c.contains("hljs-built_in"))next="#79c0ff";
+      else if(c.contains("hljs-title")||c.contains("hljs-function"))next="#d2a8ff";
+      else if(c.contains("hljs-variable")||c.contains("hljs-params"))next="#ffa657";
+      for(const child of node.childNodes)collect(child,next);
+    }
+    for(const child of parsed.body.firstElementChild.childNodes)collect(child,"#e6edf3");
+    const lines=[[]];
+    for(const seg of segments) seg.text.split("\n").forEach((part,i)=>{if(part)lines[lines.length-1].push({text:part,color:seg.color});if(i<seg.text.split("\n").length-1)lines.push([]);});
+    const maxChars=96, wrapped=[];
+    for(const line of lines){let row=[],count=0;for(const seg of line){let rest=seg.text;while(rest.length){const part=rest.slice(0,maxChars-count);row.push({text:part,color:seg.color});count+=part.length;rest=rest.slice(part.length);if(rest.length){wrapped.push(row);row=[];count=0;}}}wrapped.push(row);}
+    const visible=wrapped.slice(0,100);if(wrapped.length>100)visible.push([{text:"… (showing first 100 lines)",color:"#8b949e"}]);
+    const canvas=document.createElement("canvas"),width=1100,lineHeight=24,height=58+44+Math.max(1,visible.length)*lineHeight+22,scale=Math.min(2,window.devicePixelRatio||1);
+    canvas.width=width*scale;canvas.height=height*scale;
+    const ctx=canvas.getContext("2d");ctx.scale(scale,scale);
+    ctx.fillStyle="#1e1e1e";ctx.fillRect(0,0,width,height);ctx.fillStyle="#2b2b2b";ctx.fillRect(0,0,width,58);
+    [["#ff5f57",26],["#febc2e",50],["#28c840",74]].forEach(([color,x])=>{ctx.beginPath();ctx.arc(x,29,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();});
+    ctx.fillStyle="#d7d7d7";ctx.font="13px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";ctx.textAlign="center";ctx.fillText((title||language||"Code").slice(0,70),width/2,34);
+    ctx.textAlign="left";ctx.font="15px SFMono-Regular, Consolas, monospace";
+    visible.forEach((line,i)=>{let x=30,y=58+44+(i+1)*lineHeight;for(const seg of line){ctx.fillStyle=seg.color;ctx.fillText(seg.text,x,y);x+=ctx.measureText(seg.text).width;}});
+    canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=((title||"code").replace(/[^a-z0-9-_]+/gi,"-").replace(/^-|-$/g,"").slice(0,50)||"code")+".png";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},"image/png");
   }
 
   function updateCodePreview() {
@@ -148,6 +185,8 @@
     try { await navigator.clipboard.writeText($("shareUrl").value); $("copy").textContent = "Copied!"; setTimeout(()=>$("copy").textContent="Copy link",1400); }
     catch { $("shareUrl").select(); document.execCommand("copy"); }
   });
+  $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
+  $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").textContent, $("viewTitle").textContent, $("viewMeta").textContent));
   $("copyText").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
   });
