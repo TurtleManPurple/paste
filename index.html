@@ -266,28 +266,14 @@
   }
 
   $("copy").addEventListener("click", async () => {
-    const button = $("copy");
-    try {
-      await copyToClipboard($("shareUrl").value);
-      showCopied(button, "Copy link");
-    } catch {
-      button.textContent = "Copy failed";
-      setTimeout(() => { button.textContent = "Copy link"; }, 1800);
-    }
+    try { await navigator.clipboard.writeText($("shareUrl").value); $("copy").textContent = "Copied!"; setTimeout(()=>$("copy").textContent="Copy link",1400); }
+    catch { $("shareUrl").select(); document.execCommand("copy"); }
   });
   $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
   $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").dataset.source || $("viewContent").textContent, $("viewTitle").textContent, $("viewContent").dataset.language || "auto"));
   $("copyText").addEventListener("click", async () => {
-    const button = $("copyText");
-    try {
-      await copyToClipboard($("viewContent").textContent);
-      showCopied(button, "Copy text");
-    } catch {
-      button.textContent = "Copy failed";
-      setTimeout(() => { button.textContent = "Copy text"; }, 1800);
-    }
+    try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
   });
-
   function renderViewedContent(source, language = "auto") {
     const result = detectAndHighlight(source, language);
     if (result) {
