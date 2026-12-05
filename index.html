@@ -252,9 +252,22 @@
 
   async function loadPaste(id) {
     editor.classList.add("hidden"); viewer.classList.add("show");
-    $("viewTitle").textContent = "Loading paste…";
+    $("viewTitle").textContent = "Checking paste…";
     if (!apiReady()) return showError("The site owner has not configured the API URL.", $("viewError"));
     try {
+      const previewResponse = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}/preview`);
+      const preview = await previewResponse.json();
+      if (!previewResponse.ok) throw new Error(preview.error || "Paste not found.");
+      if (preview.burnAfterView) {
+        const proceed = window.confirm("⚠️ BURN AFTER FIRST VIEW\n\nThis paste can only be opened once. If you continue, its contents will be permanently deleted after they are delivered. Copy or save the text before leaving this page. You will not be able to open this link again.\n\nOpen it now?");
+        if (!proceed) {
+          $("viewTitle").textContent = "Paste not opened";
+          $("viewMeta").textContent = "This one-time paste is still available. Nothing has been viewed or deleted.";
+          showError("You cancelled. The paste has not been opened.", $("viewError"));
+          return;
+        }
+      }
+      $("viewTitle").textContent = "Loading paste…";
       const response = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Paste not found.");
