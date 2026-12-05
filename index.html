@@ -203,14 +203,51 @@
     sessionStorage.removeItem(AUTH_KEY); authToken = null; location.reload();
   });
 
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    field.style.pointerEvents = "none";
+    document.body.appendChild(field);
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (!copied) throw new Error("Clipboard copy is unavailable in this browser.");
+  }
+
+  function showCopied(button, originalLabel) {
+    button.textContent = "Copied!";
+    setTimeout(() => { button.textContent = originalLabel; }, 1400);
+  }
+
   $("copy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText($("shareUrl").value); $("copy").textContent = "Copied!"; setTimeout(()=>$("copy").textContent="Copy link",1400); }
-    catch { $("shareUrl").select(); document.execCommand("copy"); }
+    const button = $("copy");
+    try {
+      await copyToClipboard($("shareUrl").value);
+      showCopied(button, "Copy link");
+    } catch {
+      button.textContent = "Copy failed";
+      setTimeout(() => { button.textContent = "Copy link"; }, 1800);
+    }
   });
   $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
   $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").textContent, $("viewTitle").textContent, $("viewMeta").textContent));
   $("copyText").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
+    const button = $("copyText");
+    try {
+      await copyToClipboard($("viewContent").textContent);
+      showCopied(button, "Copy text");
+    } catch {
+      button.textContent = "Copy failed";
+      setTimeout(() => { button.textContent = "Copy text"; }, 1800);
+    }
   });
   $("newPaste").addEventListener("click", () => { location.href = location.pathname; });
 
