@@ -63,6 +63,28 @@
   function hideError(target = $("error")) { target.style.display = "none"; }
   function apiReady() { return !API_BASE.includes("YOUR-WORKER"); }
 
+  function detectAndHighlight(source) {
+    if (!window.hljs) return null;
+    const trimmed = source.trim();
+    // Very short snippets are ambiguous to statistical auto-detection.
+    // Prefer strong syntax clues before asking Highlight.js to guess.
+    if (/^print\\s*\\(/.test(trimmed) ||
+        /^from\\s+[\\w.]+\\s+import\\s+/m.test(trimmed) ||
+        /^import\\s+[\\w.]+/m.test(trimmed) ||
+        /^def\\s+\\w+\\s*\\(/m.test(trimmed) ||
+        /^if\\s+.+:\\s*$/m.test(trimmed) ||
+        /\\b(True|False|None)\\b/.test(trimmed)) {
+      return { language: "python", ...hljs.highlight(source, { language: "python" }) };
+    }
+    if (/^#!.*\\b(bash|sh)\\b/.test(trimmed) ||
+        /^(echo|export|source|alias)\\s+/m.test(trimmed) ||
+        /\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?/.test(trimmed)) {
+      return { language: "bash", ...hljs.highlight(source, { language: "bash" }) };
+    }
+    const result = hljs.highlightAuto(source);
+    return result.language ? result : null;
+  }
+
   function updateCodePreview() {
     const source = content.value;
     const wrap = $("codePreviewWrap");
@@ -117,7 +139,7 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Paste not found.");
       $("viewTitle").textContent = data.title || "Untitled paste";
-      const highlighted = window.hljs ? hljs.highlightAuto(data.content) : null;
+      const highlighted = detectAndHighlight(data.content);
       if (highlighted && highlighted.language) {
         $("viewContent").innerHTML = highlighted.value;
         $("viewMeta").textContent = `Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
