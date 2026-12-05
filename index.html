@@ -232,22 +232,14 @@
     field.value = text;
     field.setAttribute("readonly", "");
     field.setAttribute("aria-hidden", "true");
-    field.setAttribute("aria-label", "Text to copy");
     field.style.position = "fixed";
-    field.style.left = "12px";
-    field.style.right = "12px";
-    field.style.bottom = "12px";
-    field.style.width = "calc(100% - 24px)";
-    field.style.height = "96px";
-    field.style.padding = "12px";
-    field.style.border = "2px solid #b5f36b";
-    field.style.borderRadius = "10px";
-    field.style.background = "#17191c";
-    field.style.color = "#ffffff";
-    field.style.fontSize = "16px";
-    field.style.opacity = "1";
-    field.style.zIndex = "99999";
-    field.style.boxSizing = "border-box";
+    field.style.left = "0";
+    field.style.top = "0";
+    field.style.width = "1px";
+    field.style.height = "1px";
+    field.style.padding = "0";
+    field.style.border = "0";
+    field.style.opacity = "0.01";
     document.body.appendChild(field);
 
     field.focus();
@@ -255,14 +247,17 @@
     field.setSelectionRange(0, field.value.length);
     let copied = false;
     try { copied = document.execCommand("copy"); } catch {}
+    field.remove();
 
-    if (copied) {
-      field.remove();
-      return;
+    if (!copied) {
+      const input = document.getElementById("shareUrl");
+      if (input && text === input.value) {
+        input.focus();
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+      }
+      throw new Error("Copy was blocked. The link has been selected so you can copy it manually.");
     }
-
-    // Keep a visible, selected field on screen when iOS blocks programmatic copy.
-    throw new Error("Your browser blocked automatic copying. The text is selected in the box at the bottom; tap Copy in the selection menu.");
   }
 
   function showCopied(button, originalLabel) {
