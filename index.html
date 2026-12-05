@@ -69,7 +69,7 @@
     if (!source.trim() || !window.hljs) { wrap.hidden = true; return; }
     try {
       const result = hljs.highlightAuto(source);
-      if (!result.language || result.relevance < 3) { wrap.hidden = true; return; }
+      if (!result.language) { wrap.hidden = true; return; }
       $("detectedLanguage").textContent = `Detected: ${result.language}`;
       $("codePreview").innerHTML = result.value;
       wrap.hidden = false;
@@ -118,7 +118,7 @@
       if (!response.ok) throw new Error(data.error || "Paste not found.");
       $("viewTitle").textContent = data.title || "Untitled paste";
       const highlighted = window.hljs ? hljs.highlightAuto(data.content) : null;
-      if (highlighted && highlighted.language && highlighted.relevance >= 3) {
+      if (highlighted && highlighted.language) {
         $("viewContent").innerHTML = highlighted.value;
         $("viewMeta").textContent = `Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       } else {
