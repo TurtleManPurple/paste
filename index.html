@@ -38,6 +38,8 @@
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
       <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><select class="field language-select" id="languageOverride" aria-label="Syntax highlighting language"><option value="auto">Auto-detect language</option></select><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
       <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="authLogout" style="display:none">Sign out</button><button id="create">Create paste ↗</button></div></div>
+      <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
+      <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
       <div class="error" id="error" role="alert"></div>
       <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
       <p class="notice">Pastes are public to anyone with the link. Don't store passwords, private information, or anything you wouldn't want shared.</p>
@@ -45,6 +47,7 @@
     <section class="panel burn-gate" id="burnGate" hidden><div class="eyebrow burn-warning">One-time paste</div><h2 style="margin:7px 0 8px">Copy it before you leave</h2><p class="sub">This paste can only be opened once. When you continue, its contents will be delivered and the paste will be permanently deleted. Copy or save anything you need before closing this page. You will not be able to open this link again.</p><div class="gate-actions"><button id="openBurnPaste">Open paste once</button><button class="secondary" id="cancelBurnPaste">Not now</button></div><div class="error" id="burnError" role="alert"></div></section>
     <section class="panel viewer" id="viewer">
       <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="exportPaste">Export image</button></div></div>
+      <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="exportPaste">Export image</button><button class="secondary" id="newPaste">New paste</button></div></div>
       <pre><code id="viewContent" class="hljs"></code></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
     </section>
     <footer class="footer">Keep it simple. Share what matters.</footer>
@@ -75,6 +78,8 @@
     if (forcedLanguage !== "auto" && hljs.getLanguage(forcedLanguage)) {
       return { language: forcedLanguage, ...hljs.highlight(source, { language: forcedLanguage }) };
     }
+  function detectAndHighlight(source) {
+    if (!window.hljs) return null;
     const trimmed = source.trim();
 
     // Strong syntax clues take priority over statistical auto-detection.
@@ -149,6 +154,7 @@
 
     try {
       const result = detectAndHighlight(source, $("languageOverride").value);
+      const result = detectAndHighlight(source);
       if (result) {
         $("detectedLanguage").textContent = "Detected: " + result.language;
         $("codePreview").innerHTML = result.value;
@@ -271,6 +277,7 @@
   });
   $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
   $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").dataset.source || $("viewContent").textContent, $("viewTitle").textContent, $("viewContent").dataset.language || "auto"));
+  $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").textContent, $("viewTitle").textContent, $("viewMeta").textContent));
   $("copyText").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
   });
@@ -302,6 +309,14 @@
       renderViewedContent(data.content, data.language || "auto");
       const lang = $("viewMeta").dataset.language;
       $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}${lang} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      const highlighted = detectAndHighlight(data.content);
+      if (highlighted && highlighted.language) {
+        $("viewContent").innerHTML = highlighted.value;
+        $("viewMeta").textContent = `Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      } else {
+        $("viewContent").textContent = data.content;
+        $("viewMeta").textContent = `Plain text · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      }
       document.title = `${data.title || "Paste"} — paste`;
     } catch (error) {
       if ($("burnGate").hidden) {
