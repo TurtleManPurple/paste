@@ -24,7 +24,7 @@
     .viewer{display:none}.viewer.show{display:block}.editor.hidden{display:none}.viewhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.viewtitle{font-size:20px;font-weight:700;overflow-wrap:anywhere}
     pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#111419;border:1px solid var(--line);border-radius:11px;padding:20px;min-height:180px;color:#e9edf2;font:14px/1.7 Consolas,"SFMono-Regular",monospace;overflow:auto}
     .meta{color:var(--muted);font-size:12px;margin-top:12px}.footer{text-align:center;color:#747d89;font-size:12px;margin-top:26px}.notice{color:#aeb6c1;font-size:12px;margin-top:15px}
-    .code-preview{margin-top:14px}.code-preview[hidden]{display:none}.code-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-bottom:7px}.preview-actions{display:flex;align-items:center;gap:10px}.mini-button{padding:6px 10px;font-size:12px}.code-preview pre{max-height:360px;min-height:0}.hljs{background:#111419!important;color:#e9edf2!important}
+    .burn-gate[hidden]{display:none}.burn-gate{border-color:#8a6b32}.burn-warning{color:#ffd27a;font-weight:700}.gate-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.language-select{max-width:190px;padding:6px 9px;font-size:12px}.code-preview{margin-top:14px}.code-preview[hidden]{display:none}.code-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-bottom:7px}.preview-actions{display:flex;align-items:center;gap:10px}.mini-button{padding:6px 10px;font-size:12px}.code-preview pre{max-height:360px;min-height:0}.hljs{background:#111419!important;color:#e9edf2!important}
     @media(max-width:620px){.wrap{padding-top:26px}.top{margin-bottom:30px}.toolbar{grid-template-columns:1fr}.panel{padding:14px}textarea{min-height:280px}.viewhead{align-items:flex-start;flex-direction:column}.urlrow{flex-direction:column}}
   </style>
 </head>
@@ -32,16 +32,21 @@
   <main class="wrap">
     <header class="top"><div class="brand"><div class="logo">P</div>paste</div><div class="tag">Simple text sharing</div></header>
     <section class="hero"><div class="eyebrow">A little place for your text</div><h1>Paste. Share. Done.</h1><p class="sub">Create a link to share code, notes, and plain text with anyone.</p></section>
+    <section class="panel" id="authPanel" style="margin-bottom:16px;display:none"><div class="eyebrow">Owner access</div><h2 style="margin:7px 0 8px">Sign in to create pastes</h2><p class="sub" style="margin-bottom:14px">Enter the current six-digit code from your authenticator app. Shared paste links remain public.</p><div class="urlrow"><input class="field" id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Authenticator code"><button id="authLogin">Sign in</button></div><div class="error" id="authError" role="alert"></div></section>
     <section class="panel editor" id="editor">
-      <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option></select></div>
+      <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option><option value="-1">Burn after first view</option></select></div>
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
+      <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><select class="field language-select" id="languageOverride" aria-label="Syntax highlighting language"><option value="auto">Auto-detect language</option></select><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
+      <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="authLogout" style="display:none">Sign out</button><button id="create">Create paste ↗</button></div></div>
       <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
       <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
       <div class="error" id="error" role="alert"></div>
       <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
       <p class="notice">Pastes are public to anyone with the link. Don't store passwords, private information, or anything you wouldn't want shared.</p>
     </section>
+    <section class="panel burn-gate" id="burnGate" hidden><div class="eyebrow burn-warning">One-time paste</div><h2 style="margin:7px 0 8px">Copy it before you leave</h2><p class="sub">This paste can only be opened once. When you continue, its contents will be delivered and the paste will be permanently deleted. Copy or save anything you need before closing this page. You will not be able to open this link again.</p><div class="gate-actions"><button id="openBurnPaste">Open paste once</button><button class="secondary" id="cancelBurnPaste">Not now</button></div><div class="error" id="burnError" role="alert"></div></section>
     <section class="panel viewer" id="viewer">
+      <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="exportPaste">Export image</button></div></div>
       <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="exportPaste">Export image</button><button class="secondary" id="newPaste">New paste</button></div></div>
       <pre><code id="viewContent" class="hljs"></code></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
     </section>
@@ -50,11 +55,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
 <script>
   // Set this to your deployed Cloudflare Worker URL, without a trailing slash.
-  const API_BASE = "https://paste-service.leo-messsinger.workers.dev";
+  const API_BASE = "https://paste-service-preview.leo-messsinger.workers.dev";
   const $ = (id) => document.getElementById(id);
   const editor = $("editor"), viewer = $("viewer"), content = $("content");
   const params = new URLSearchParams(location.search);
   const pasteId = params.get("id");
+  const AUTH_KEY = "paste-owner-session";
+  let authToken = sessionStorage.getItem(AUTH_KEY);
+  if (!pasteId && !authToken) { editor.classList.add("hidden"); $("authPanel").style.display = "block"; }
+  if (authToken && !pasteId) $("authLogout").style.display = "inline-block";
 
   function showError(message, target = $("error")) {
     target.textContent = message;
@@ -63,6 +72,12 @@
   function hideError(target = $("error")) { target.style.display = "none"; }
   function apiReady() { return !API_BASE.includes("YOUR-WORKER"); }
 
+  function detectAndHighlight(source, forcedLanguage = "auto") {
+    if (!window.hljs) return null;
+    if (forcedLanguage === "text") return null;
+    if (forcedLanguage !== "auto" && hljs.getLanguage(forcedLanguage)) {
+      return { language: forcedLanguage, ...hljs.highlight(source, { language: forcedLanguage }) };
+    }
   function detectAndHighlight(source) {
     if (!window.hljs) return null;
     const trimmed = source.trim();
@@ -138,6 +153,7 @@
     }
 
     try {
+      const result = detectAndHighlight(source, $("languageOverride").value);
       const result = detectAndHighlight(source);
       if (result) {
         $("detectedLanguage").textContent = "Detected: " + result.language;
@@ -159,6 +175,15 @@
     clearTimeout(previewTimer);
     previewTimer = setTimeout(updateCodePreview, 250);
   }
+  const languageOptions = window.hljs ? hljs.listLanguages().sort() : [];
+  for (const id of ["languageOverride"]) {
+    const plain = document.createElement("option"); plain.value = "text"; plain.textContent = "Plain text"; $(id).appendChild(plain);
+    for (const language of languageOptions) {
+      const option = document.createElement("option"); option.value = language; option.textContent = language;
+      $(id).appendChild(option);
+    }
+  }
+  $("languageOverride").addEventListener("change", updateCodePreview);
   content.addEventListener("input", updateEditor);
   content.addEventListener("change", updateEditor);
   updateEditor();
@@ -170,8 +195,8 @@
     const button = $("create"); button.disabled = true; button.textContent = "Creating…";
     try {
       const response = await fetch(`${API_BASE}/api/pastes`, {
-        method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({title:$("title").value, content:content.value, expiry:Number($("expiry").value)})
+        method: "POST", headers: {"Content-Type":"application/json", "Authorization": "Bearer " + (authToken || "")},
+        body: JSON.stringify({title:$("title").value, content:content.value, language:$("languageOverride").value, expiry:Number($("expiry").value)})
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create paste.");
@@ -181,26 +206,109 @@
     finally { button.disabled = false; button.textContent = "Create paste ↗"; }
   });
 
+  $("authLogin").addEventListener("click", async () => {
+    const code = $("authCode").value.trim(); $("authError").style.display = "none";
+    if (!/^\d{6}$/.test(code)) return showError("Enter the six-digit code from your authenticator app.", $("authError"));
+    const button = $("authLogin"); button.disabled = true; button.textContent = "Checking…";
+    try {
+      const response = await fetch(API_BASE + "/api/auth/verify", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Sign-in failed.");
+      authToken = data.token; sessionStorage.setItem(AUTH_KEY, authToken); $("authPanel").style.display = "none"; editor.classList.remove("hidden"); $("authLogout").style.display = "inline-block"; $("authCode").value = "";
+    } catch (error) { showError(error.message || "Could not sign in.", $("authError")); }
+    finally { button.disabled = false; button.textContent = "Sign in"; }
+  });
+  $("authCode").addEventListener("keydown", e => { if (e.key === "Enter") $("authLogin").click(); });
+  $("authLogout").addEventListener("click", async () => {
+    try { await fetch(API_BASE + "/api/auth/logout", {method:"POST",headers:{"Authorization":"Bearer " + (authToken || "")}}); } catch {}
+    sessionStorage.removeItem(AUTH_KEY); authToken = null; location.reload();
+  });
+
+  async function copyToClipboard(text) {
+    if (!text) throw new Error("There is no link to copy yet.");
+
+    // Try the modern clipboard API first, but fall back if iOS/Safari rejects it.
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {}
+    }
+
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.setAttribute("aria-hidden", "true");
+    field.style.position = "fixed";
+    field.style.left = "0";
+    field.style.top = "0";
+    field.style.width = "1px";
+    field.style.height = "1px";
+    field.style.padding = "0";
+    field.style.border = "0";
+    field.style.opacity = "0.01";
+    document.body.appendChild(field);
+
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch {}
+    field.remove();
+
+    if (!copied) {
+      const input = document.getElementById("shareUrl");
+      if (input && text === input.value) {
+        input.focus();
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+      }
+      throw new Error("Copy was blocked. The link has been selected so you can copy it manually.");
+    }
+  }
+
+  function showCopied(button, originalLabel) {
+    button.textContent = "Copied!";
+    setTimeout(() => { button.textContent = originalLabel; }, 1400);
+  }
+
   $("copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("shareUrl").value); $("copy").textContent = "Copied!"; setTimeout(()=>$("copy").textContent="Copy link",1400); }
     catch { $("shareUrl").select(); document.execCommand("copy"); }
   });
   $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
+  $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").dataset.source || $("viewContent").textContent, $("viewTitle").textContent, $("viewContent").dataset.language || "auto"));
   $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").textContent, $("viewTitle").textContent, $("viewMeta").textContent));
   $("copyText").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
   });
-  $("newPaste").addEventListener("click", () => { location.href = location.pathname; });
+  function renderViewedContent(source, language = "auto") {
+    const result = detectAndHighlight(source, language);
+    if (result) {
+      $("viewContent").innerHTML = result.value;
+      $("viewMeta").dataset.language = result.language;
+    } else {
+      $("viewContent").textContent = source;
+      $("viewMeta").dataset.language = "Plain text";
+    }
+  }
 
-  async function loadPaste(id) {
-    editor.classList.add("hidden"); viewer.classList.add("show");
-    $("viewTitle").textContent = "Loading paste…";
-    if (!apiReady()) return showError("The site owner has not configured the API URL.", $("viewError"));
+  async function openPaste(id) {
+    if (!$("burnGate").hidden) {
+      $("openBurnPaste").disabled = true;
+      $("openBurnPaste").textContent = "Opening…";
+    }
     try {
       const response = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}`);
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Paste not found.");
+      if (!response.ok) throw new Error(data.error || "Paste not found or already opened.");
+      $("burnGate").hidden = true;
+      viewer.classList.add("show");
       $("viewTitle").textContent = data.title || "Untitled paste";
+      $("viewContent").dataset.source = data.content;
+      $("viewContent").dataset.language = data.language || "auto";
+      renderViewedContent(data.content, data.language || "auto");
+      const lang = $("viewMeta").dataset.language;
+      $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}${lang} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       const highlighted = detectAndHighlight(data.content);
       if (highlighted && highlighted.language) {
         $("viewContent").innerHTML = highlighted.value;
@@ -210,7 +318,41 @@
         $("viewMeta").textContent = `Plain text · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       }
       document.title = `${data.title || "Paste"} — paste`;
-    } catch (error) { $("viewTitle").textContent = "Paste unavailable"; showError(error.message, $("viewError")); }
+    } catch (error) {
+      if ($("burnGate").hidden) {
+        $("viewTitle").textContent = "Paste unavailable";
+        showError(error.message || "Paste unavailable.", $("viewError"));
+      } else {
+        showError(error.message || "Paste unavailable.", $("burnError"));
+        $("openBurnPaste").disabled = false;
+        $("openBurnPaste").textContent = "Try opening again";
+      }
+    }
+  }
+
+  async function loadPaste(id) {
+    editor.classList.add("hidden");
+    $("viewTitle").textContent = "Checking paste…";
+    if (!apiReady()) return showError("The site owner has not configured the API URL.", $("viewError"));
+    try {
+      const previewResponse = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}/preview`);
+      const preview = await previewResponse.json();
+      if (!previewResponse.ok) throw new Error(preview.error || "Paste not found.");
+      if (preview.burnAfterView) {
+        $("burnGate").hidden = false;
+        $("openBurnPaste").addEventListener("click", () => openPaste(id));
+        $("cancelBurnPaste").addEventListener("click", () => {
+          $("burnGate").hidden = true;
+          $("viewTitle").textContent = "Paste left unopened";
+          viewer.classList.add("show");
+          $("viewMeta").textContent = "The paste has not been opened or deleted. You can return to this link later.";
+        }, { once: true });
+        return;
+      }
+      viewer.classList.add("show");
+      $("viewTitle").textContent = "Loading paste…";
+      await openPaste(id);
+    } catch (error) { viewer.classList.add("show"); $("viewTitle").textContent = "Paste unavailable"; showError(error.message, $("viewError")); }
   }
   if (pasteId) loadPaste(pasteId);
 </script>
