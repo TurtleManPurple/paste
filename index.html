@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111318">
   <title>Paste — Share text instantly</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
   <style>
     :root{color-scheme:dark;--bg:#101216;--panel:#181b21;--panel2:#20242c;--line:#303641;--text:#f1f3f5;--muted:#9ba3af;--lime:#b5f36b;--lime2:#9cdb50;--red:#ff7777}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#283322 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.5 Segoe UI,system-ui,sans-serif;min-height:100vh}
@@ -23,6 +24,7 @@
     .viewer{display:none}.viewer.show{display:block}.editor.hidden{display:none}.viewhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.viewtitle{font-size:20px;font-weight:700;overflow-wrap:anywhere}
     pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#111419;border:1px solid var(--line);border-radius:11px;padding:20px;min-height:180px;color:#e9edf2;font:14px/1.7 Consolas,"SFMono-Regular",monospace;overflow:auto}
     .meta{color:var(--muted);font-size:12px;margin-top:12px}.footer{text-align:center;color:#747d89;font-size:12px;margin-top:26px}.notice{color:#aeb6c1;font-size:12px;margin-top:15px}
+    .code-preview{margin-top:14px}.code-preview[hidden]{display:none}.code-preview-head{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:7px}.code-preview pre{max-height:360px;min-height:0}.hljs{background:#111419!important;color:#e9edf2!important}
     @media(max-width:620px){.wrap{padding-top:26px}.top{margin-bottom:30px}.toolbar{grid-template-columns:1fr}.panel{padding:14px}textarea{min-height:280px}.viewhead{align-items:flex-start;flex-direction:column}.urlrow{flex-direction:column}}
   </style>
 </head>
@@ -33,6 +35,7 @@
     <section class="panel editor" id="editor">
       <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option></select></div>
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
+      <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><span id="detectedLanguage">Detecting language…</span></div><pre><code id="codePreview"></code></pre></div>
       <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
       <div class="error" id="error" role="alert"></div>
       <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
@@ -40,10 +43,11 @@
     </section>
     <section class="panel viewer" id="viewer">
       <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="newPaste">New paste</button></div></div>
-      <pre id="viewContent"></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
+      <pre><code id="viewContent" class="hljs"></code></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
     </section>
     <footer class="footer">Keep it simple. Share what matters.</footer>
   </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
 <script>
   // Set this to your deployed Cloudflare Worker URL, without a trailing slash.
   const API_BASE = "https://paste-service.leo-messsinger.workers.dev";
@@ -59,7 +63,23 @@
   function hideError(target = $("error")) { target.style.display = "none"; }
   function apiReady() { return !API_BASE.includes("YOUR-WORKER"); }
 
-  content.addEventListener("input", () => $("count").textContent = `${content.value.length.toLocaleString()} / 100,000 characters`);
+  function updateCodePreview() {
+    const source = content.value;
+    const wrap = $("codePreviewWrap");
+    if (!source.trim() || !window.hljs) { wrap.hidden = true; return; }
+    try {
+      const result = hljs.highlightAuto(source);
+      if (!result.language || result.relevance < 3) { wrap.hidden = true; return; }
+      $("detectedLanguage").textContent = `Detected: ${result.language}`;
+      $("codePreview").innerHTML = result.value;
+      wrap.hidden = false;
+    } catch { wrap.hidden = true; }
+  }
+  let previewTimer;
+  content.addEventListener("input", () => {
+    $("count").textContent = `${content.value.length.toLocaleString()} / 100,000 characters`;
+    clearTimeout(previewTimer); previewTimer = setTimeout(updateCodePreview, 250);
+  });
 
   $("create").addEventListener("click", async () => {
     hideError(); $("result").classList.remove("show");
@@ -97,8 +117,14 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Paste not found.");
       $("viewTitle").textContent = data.title || "Untitled paste";
-      $("viewContent").textContent = data.content;
-      $("viewMeta").textContent = `Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      const highlighted = window.hljs ? hljs.highlightAuto(data.content) : null;
+      if (highlighted && highlighted.language && highlighted.relevance >= 3) {
+        $("viewContent").innerHTML = highlighted.value;
+        $("viewMeta").textContent = `Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      } else {
+        $("viewContent").textContent = data.content;
+        $("viewMeta").textContent = `Plain text · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      }
       document.title = `${data.title || "Paste"} — paste`;
     } catch (error) { $("viewTitle").textContent = "Paste unavailable"; showError(error.message, $("viewError")); }
   }
