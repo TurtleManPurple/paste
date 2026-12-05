@@ -221,22 +221,46 @@
   });
 
   async function copyToClipboard(text) {
+    if (!text) throw new Error("There is no link to copy yet.");
+
+    // Try the modern clipboard API first, but fall back if iOS/Safari rejects it.
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return;
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {}
     }
+
     const field = document.createElement("textarea");
     field.value = text;
     field.setAttribute("readonly", "");
+    field.setAttribute("aria-hidden", "true");
     field.style.position = "fixed";
-    field.style.opacity = "0";
-    field.style.pointerEvents = "none";
+    field.style.left = "0";
+    field.style.top = "0";
+    field.style.width = "1px";
+    field.style.height = "1px";
+    field.style.padding = "0";
+    field.style.border = "0";
+    field.style.opacity = "0.01";
     document.body.appendChild(field);
+
+    field.focus();
     field.select();
     field.setSelectionRange(0, field.value.length);
-    const copied = document.execCommand("copy");
+    let copied = false;
+    try { copied = document.execCommand("copy"); } catch {}
     field.remove();
-    if (!copied) throw new Error("Clipboard copy is unavailable in this browser.");
+
+    if (!copied) {
+      const input = document.getElementById("shareUrl");
+      if (input && text === input.value) {
+        input.focus();
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+      }
+      throw new Error("Copy was blocked. The link has been selected so you can copy it manually.");
+    }
   }
 
   function showCopied(button, originalLabel) {
