@@ -34,7 +34,7 @@
     <section class="hero"><div class="eyebrow">A little place for your text</div><h1>Paste. Share. Done.</h1><p class="sub">Create a link to share code, notes, and plain text with anyone.</p></section>
     <section class="panel" id="authPanel" style="margin-bottom:16px;display:none"><div class="eyebrow">Owner access</div><h2 style="margin:7px 0 8px">Sign in to create pastes</h2><p class="sub" style="margin-bottom:14px">Enter the current six-digit code from your authenticator app. Shared paste links remain public.</p><div class="urlrow"><input class="field" id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Authenticator code"><button id="authLogin">Sign in</button></div><div class="error" id="authError" role="alert"></div></section>
     <section class="panel editor" id="editor">
-      <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option><option value="burn">Burn after first view</option></select></div>
+      <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option><option value="-1">Burn after first view</option></select></div>
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
       <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
       <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="authLogout" style="display:none">Sign out</button><button id="create">Create paste ↗</button></div></div>
@@ -262,10 +262,10 @@
       const highlighted = detectAndHighlight(data.content);
       if (highlighted && highlighted.language) {
         $("viewContent").innerHTML = highlighted.value;
-        $("viewMeta").textContent = `Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+        $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}Language: ${highlighted.language} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       } else {
         $("viewContent").textContent = data.content;
-        $("viewMeta").textContent = `Plain text · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+        $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}Plain text · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       }
       document.title = `${data.title || "Paste"} — paste`;
     } catch (error) { $("viewTitle").textContent = "Paste unavailable"; showError(error.message, $("viewError")); }
