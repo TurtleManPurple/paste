@@ -32,11 +32,12 @@
   <main class="wrap">
     <header class="top"><div class="brand"><div class="logo">P</div>paste</div><div class="tag">Simple text sharing</div></header>
     <section class="hero"><div class="eyebrow">A little place for your text</div><h1>Paste. Share. Done.</h1><p class="sub">Create a link to share code, notes, and plain text with anyone.</p></section>
+    <section class="panel" id="authPanel" style="margin-bottom:16px;display:none"><div class="eyebrow">Owner access</div><h2 style="margin:7px 0 8px">Sign in to create pastes</h2><p class="sub" style="margin-bottom:14px">Enter the current six-digit code from your authenticator app. Shared paste links remain public.</p><div class="urlrow"><input class="field" id="authCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Authenticator code"><button id="authLogin">Sign in</button></div><div class="error" id="authError" role="alert"></div></section>
     <section class="panel editor" id="editor">
       <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option></select></div>
       <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
       <div class="code-preview" id="codePreviewWrap" hidden><div class="code-preview-head"><span>Live syntax preview</span><div class="preview-actions"><span id="detectedLanguage">Detecting language…</span><button class="secondary mini-button" id="exportPreview">Export image</button></div></div><pre><code id="codePreview"></code></pre></div>
-      <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
+      <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="authLogout" style="display:none">Sign out</button><button id="create">Create paste ↗</button></div></div>
       <div class="error" id="error" role="alert"></div>
       <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
       <p class="notice">Pastes are public to anyone with the link. Don't store passwords, private information, or anything you wouldn't want shared.</p>
@@ -55,6 +56,10 @@
   const editor = $("editor"), viewer = $("viewer"), content = $("content");
   const params = new URLSearchParams(location.search);
   const pasteId = params.get("id");
+  const AUTH_KEY = "paste-owner-session";
+  let authToken = sessionStorage.getItem(AUTH_KEY);
+  if (!pasteId && !authToken) { editor.classList.add("hidden"); $("authPanel").style.display = "block"; }
+  if (authToken && !pasteId) $("authLogout").style.display = "inline-block";
 
   function showError(message, target = $("error")) {
     target.textContent = message;
@@ -170,7 +175,7 @@
     const button = $("create"); button.disabled = true; button.textContent = "Creating…";
     try {
       const response = await fetch(`${API_BASE}/api/pastes`, {
-        method: "POST", headers: {"Content-Type":"application/json"},
+        method: "POST", headers: {"Content-Type":"application/json", "Authorization": "Bearer " + (authToken || "")},
         body: JSON.stringify({title:$("title").value, content:content.value, expiry:Number($("expiry").value)})
       });
       const data = await response.json();
@@ -179,6 +184,23 @@
       $("shareUrl").value = url.toString(); $("result").classList.add("show");
     } catch (error) { showError(error.message || "Network error. Please try again."); }
     finally { button.disabled = false; button.textContent = "Create paste ↗"; }
+  });
+
+  $("authLogin").addEventListener("click", async () => {
+    const code = $("authCode").value.trim(); $("authError").style.display = "none";
+    if (!/^\\d{6}$/.test(code)) return showError("Enter the six-digit code from your authenticator app.", $("authError"));
+    const button = $("authLogin"); button.disabled = true; button.textContent = "Checking…";
+    try {
+      const response = await fetch(API_BASE + "/api/auth/verify", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || "Sign-in failed.");
+      authToken = data.token; sessionStorage.setItem(AUTH_KEY, authToken); $("authPanel").style.display = "none"; editor.classList.remove("hidden"); $("authLogout").style.display = "inline-block"; $("authCode").value = "";
+    } catch (error) { showError(error.message || "Could not sign in.", $("authError")); }
+    finally { button.disabled = false; button.textContent = "Sign in"; }
+  });
+  $("authCode").addEventListener("keydown", e => { if (e.key === "Enter") $("authLogin").click(); });
+  $("authLogout").addEventListener("click", async () => {
+    try { await fetch(API_BASE + "/api/auth/logout", {method:"POST",headers:{"Authorization":"Bearer " + (authToken || "")}}); } catch {}
+    sessionStorage.removeItem(AUTH_KEY); authToken = null; location.reload();
   });
 
   $("copy").addEventListener("click", async () => {
