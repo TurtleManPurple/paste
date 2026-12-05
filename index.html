@@ -170,7 +170,7 @@
     previewTimer = setTimeout(updateCodePreview, 250);
   }
   const languageOptions = window.hljs ? hljs.listLanguages().sort() : [];
-  for (const id of ["languageOverride", "viewLanguageOverride"]) {
+  for (const id of ["languageOverride"]) {
     const plain = document.createElement("option"); plain.value = "text"; plain.textContent = "Plain text"; $(id).appendChild(plain);
     for (const language of languageOptions) {
       const option = document.createElement("option"); option.value = language; option.textContent = language;
@@ -178,9 +178,6 @@
     }
   }
   $("languageOverride").addEventListener("change", updateCodePreview);
-  $("viewLanguageOverride").addEventListener("change", () => {
-    if ($("viewContent").textContent) renderViewedContent($("viewContent").dataset.source || $("viewContent").textContent);
-  });
   content.addEventListener("input", updateEditor);
   content.addEventListener("change", updateEditor);
   updateEditor();
@@ -193,7 +190,7 @@
     try {
       const response = await fetch(`${API_BASE}/api/pastes`, {
         method: "POST", headers: {"Content-Type":"application/json", "Authorization": "Bearer " + (authToken || "")},
-        body: JSON.stringify({title:$("title").value, content:content.value, expiry:Number($("expiry").value)})
+        body: JSON.stringify({title:$("title").value, content:content.value, language:$("languageOverride").value, expiry:Number($("expiry").value)})
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not create paste.");
@@ -279,7 +276,7 @@
     }
   });
   $("exportPreview").addEventListener("click", () => exportCodeImage(content.value, $("title").value, $("detectedLanguage").textContent));
-  $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").textContent, $("viewTitle").textContent, $("viewMeta").textContent));
+  $("exportPaste").addEventListener("click", () => exportCodeImage($("viewContent").dataset.source || $("viewContent").textContent, $("viewTitle").textContent, $("viewContent").dataset.language || "auto"));
   $("copyText").addEventListener("click", async () => {
     const button = $("copyText");
     try {
@@ -291,8 +288,8 @@
     }
   });
 
-  function renderViewedContent(source) {
-    const result = detectAndHighlight(source, $("viewLanguageOverride").value);
+  function renderViewedContent(source, language = "auto") {
+    const result = detectAndHighlight(source, language);
     if (result) {
       $("viewContent").innerHTML = result.value;
       $("viewMeta").dataset.language = result.language;
@@ -315,8 +312,8 @@
       viewer.classList.add("show");
       $("viewTitle").textContent = data.title || "Untitled paste";
       $("viewContent").dataset.source = data.content;
-      $("viewLanguageOverride").value = "auto";
-      renderViewedContent(data.content);
+      $("viewContent").dataset.language = data.language || "auto";
+      renderViewedContent(data.content, data.language || "auto");
       const lang = $("viewMeta").dataset.language;
       $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}${lang} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       document.title = `${data.title || "Paste"} — paste`;
