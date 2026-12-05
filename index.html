@@ -66,21 +66,24 @@
   function detectAndHighlight(source) {
     if (!window.hljs) return null;
     const trimmed = source.trim();
-    // Very short snippets are ambiguous to statistical auto-detection.
-    // Prefer strong syntax clues before asking Highlight.js to guess.
-    if (/^print\\s*\\(/.test(trimmed) ||
-        /^from\\s+[\\w.]+\\s+import\\s+/m.test(trimmed) ||
-        /^import\\s+[\\w.]+/m.test(trimmed) ||
-        /^def\\s+\\w+\\s*\\(/m.test(trimmed) ||
-        /^if\\s+.+:\\s*$/m.test(trimmed) ||
-        /\\b(True|False|None)\\b/.test(trimmed)) {
+
+    // Strong syntax clues take priority over statistical auto-detection.
+    if (/^print\s*\(/.test(trimmed) ||
+        /^from\s+[\w.]+\s+import\s+/m.test(trimmed) ||
+        /^import\s+[\w.]+/m.test(trimmed) ||
+        /^def\s+\w+\s*\(/m.test(trimmed) ||
+        /^class\s+\w+.*:\s*$/m.test(trimmed) ||
+        /^if\s+.+:\s*$/m.test(trimmed) ||
+        /\b(True|False|None)\b/.test(trimmed)) {
       return { language: "python", ...hljs.highlight(source, { language: "python" }) };
     }
-    if (/^#!.*\\b(bash|sh)\\b/.test(trimmed) ||
-        /^(echo|export|source|alias)\\s+/m.test(trimmed) ||
-        /\\$\\{?[A-Za-z_][A-Za-z0-9_]*\\}?/.test(trimmed)) {
+
+    if (/^#!.*\b(bash|sh)\b/.test(trimmed) ||
+        /^(echo|export|source|alias)\s+/m.test(trimmed) ||
+        /\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/.test(trimmed)) {
       return { language: "bash", ...hljs.highlight(source, { language: "bash" }) };
     }
+
     const result = hljs.highlightAuto(source);
     return result.language ? result : null;
   }
@@ -88,20 +91,40 @@
   function updateCodePreview() {
     const source = content.value;
     const wrap = $("codePreviewWrap");
-    if (!source.trim() || !window.hljs) { wrap.hidden = true; return; }
-    try {
-      const result = hljs.highlightAuto(source);
-      if (!result.language) { wrap.hidden = true; return; }
-      $("detectedLanguage").textContent = `Detected: ${result.language}`;
-      $("codePreview").innerHTML = result.value;
+    if (!source.trim()) { wrap.hidden = true; return; }
+
+    if (!window.hljs) {
+      $("detectedLanguage").textContent = "Plain text";
+      $("codePreview").textContent = source;
       wrap.hidden = false;
-    } catch { wrap.hidden = true; }
+      return;
+    }
+
+    try {
+      const result = detectAndHighlight(source);
+      if (result) {
+        $("detectedLanguage").textContent = "Detected: " + result.language;
+        $("codePreview").innerHTML = result.value;
+      } else {
+        $("detectedLanguage").textContent = "Language not detected · plain text";
+        $("codePreview").textContent = source;
+      }
+      wrap.hidden = false;
+    } catch {
+      $("detectedLanguage").textContent = "Plain text";
+      $("codePreview").textContent = source;
+      wrap.hidden = false;
+    }
   }
-  let previewTimer;
-  content.addEventListener("input", () => {
+    let previewTimer;
+  function updateEditor() {
     $("count").textContent = `${content.value.length.toLocaleString()} / 100,000 characters`;
-    clearTimeout(previewTimer); previewTimer = setTimeout(updateCodePreview, 250);
-  });
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(updateCodePreview, 250);
+  }
+  content.addEventListener("input", updateEditor);
+  content.addEventListener("change", updateEditor);
+  updateEditor();
 
   $("create").addEventListener("click", async () => {
     hideError(); $("result").classList.remove("show");
