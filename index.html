@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Paste — Share text instantly</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101216;--panel:#181b21;--panel2:#20242c;--line:#303641;--text:#f1f3f5;--muted:#9ba3af;--lime:#b5f36b;--lime2:#9cdb50;--red:#ff7777}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#283322 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.5 Segoe UI,system-ui,sans-serif;min-height:100vh}
+    .wrap{width:min(960px,calc(100% - 32px));margin:0 auto;padding:44px 0 70px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:42px}
+    .brand{display:flex;gap:11px;align-items:center;font-weight:750;font-size:20px;letter-spacing:-.5px}.logo{width:34px;height:34px;border-radius:10px;background:var(--lime);color:#151910;display:grid;place-items:center;font-weight:900;font-size:20px}
+    .tag{color:var(--muted);font-size:13px}.hero{margin-bottom:26px}.eyebrow{color:var(--lime);font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+    h1{font-size:clamp(32px,6vw,48px);letter-spacing:-1.8px;line-height:1.08;margin:9px 0 10px}.sub{color:var(--muted);margin:0}
+    .panel{background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 18px 60px #0003}
+    .toolbar{display:grid;grid-template-columns:1fr 180px;gap:12px;margin-bottom:12px}.field{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:11px 13px;font:inherit;outline:none}.field:focus,textarea:focus{border-color:var(--lime)!important;box-shadow:0 0 0 3px #b5f36b18}
+    textarea{width:100%;min-height:330px;resize:vertical;background:#111419;border:1px solid var(--line);border-radius:11px;color:#e9edf2;padding:17px;font:14px/1.65 Consolas,"SFMono-Regular",monospace;outline:none;tab-size:4}
+    .bottom{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:14px;flex-wrap:wrap}.hint,.count{font-size:12px;color:var(--muted)}
+    button{border:0;border-radius:9px;background:var(--lime);color:#17200f;font:700 14px Segoe UI,system-ui,sans-serif;padding:11px 17px;cursor:pointer;transition:.15s}button:hover{background:var(--lime2);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
+    .secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.secondary:hover{background:#2a303a}
+    .result{display:none;margin-top:16px;padding:14px;border:1px solid #527b31;background:#b5f36b0c;border-radius:11px}.result.show{display:block}.result label{display:block;color:var(--lime);font-size:12px;font-weight:700;margin-bottom:8px}
+    .urlrow{display:flex;gap:8px}.urlrow input{flex:1;min-width:0}.error{color:var(--red);font-size:13px;margin-top:12px;display:none}
+    .viewer{display:none}.viewer.show{display:block}.editor.hidden{display:none}.viewhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.viewtitle{font-size:20px;font-weight:700;overflow-wrap:anywhere}
+    pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;background:#111419;border:1px solid var(--line);border-radius:11px;padding:20px;min-height:180px;color:#e9edf2;font:14px/1.7 Consolas,"SFMono-Regular",monospace;overflow:auto}
+    .meta{color:var(--muted);font-size:12px;margin-top:12px}.footer{text-align:center;color:#747d89;font-size:12px;margin-top:26px}.notice{color:#aeb6c1;font-size:12px;margin-top:15px}
+    @media(max-width:620px){.wrap{padding-top:26px}.top{margin-bottom:30px}.toolbar{grid-template-columns:1fr}.panel{padding:14px}textarea{min-height:280px}.viewhead{align-items:flex-start;flex-direction:column}.urlrow{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><div class="brand"><div class="logo">P</div>paste</div><div class="tag">Simple text sharing</div></header>
+    <section class="hero"><div class="eyebrow">A little place for your text</div><h1>Paste. Share. Done.</h1><p class="sub">Create a link to share code, notes, and plain text with anyone.</p></section>
+    <section class="panel editor" id="editor">
+      <div class="toolbar"><input class="field" id="title" maxlength="100" placeholder="Paste title (optional)"><select class="field" id="expiry"><option value="86400">Expires in 1 day</option><option value="604800" selected>Expires in 7 days</option><option value="2592000">Expires in 30 days</option><option value="0">Never expires</option></select></div>
+      <textarea id="content" spellcheck="false" placeholder="Paste your text or code here..." maxlength="100000"></textarea>
+      <div class="bottom"><span class="count" id="count">0 / 100,000 characters</span><button id="create">Create paste ↗</button></div>
+      <div class="error" id="error" role="alert"></div>
+      <div class="result" id="result"><label>YOUR PASTE IS READY</label><div class="urlrow"><input class="field" id="shareUrl" readonly><button class="secondary" id="copy">Copy link</button></div></div>
+      <p class="notice">Pastes are public to anyone with the link. Don't store passwords, private information, or anything you wouldn't want shared.</p>
+    </section>
+    <section class="panel viewer" id="viewer">
+      <div class="viewhead"><div><div class="eyebrow">Shared paste</div><div class="viewtitle" id="viewTitle">Untitled paste</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="copyText">Copy text</button><button class="secondary" id="newPaste">New paste</button></div></div>
+      <pre id="viewContent"></pre><div class="meta" id="viewMeta"></div><div class="error" id="viewError"></div>
+    </section>
+    <footer class="footer">Keep it simple. Share what matters.</footer>
+  </main>
+<script>
+  // Set this to your deployed Cloudflare Worker URL, without a trailing slash.
+  const API_BASE = "https://paste-service.leo-messsinger.workers.dev";
+  const $ = (id) => document.getElementById(id);
+  const editor = $("editor"), viewer = $("viewer"), content = $("content");
+  const params = new URLSearchParams(location.search);
+  const pasteId = params.get("id");
+
+  function showError(message, target = $("error")) {
+    target.textContent = message;
+    target.style.display = "block";
+  }
+  function hideError(target = $("error")) { target.style.display = "none"; }
+  function apiReady() { return !API_BASE.includes("YOUR-WORKER"); }
+
+  content.addEventListener("input", () => $("count").textContent = `${content.value.length.toLocaleString()} / 100,000 characters`);
+
+  $("create").addEventListener("click", async () => {
+    hideError(); $("result").classList.remove("show");
+    if (!apiReady()) return showError("Set API_BASE in index.html to your deployed Worker URL first.");
+    if (!content.value.trim()) return showError("Add some text before creating a paste.");
+    const button = $("create"); button.disabled = true; button.textContent = "Creating…";
+    try {
+      const response = await fetch(`${API_BASE}/api/pastes`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({title:$("title").value, content:content.value, expiry:Number($("expiry").value)})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not create paste.");
+      const url = new URL(location.href); url.search = ""; url.searchParams.set("id", data.id); url.hash = "";
+      $("shareUrl").value = url.toString(); $("result").classList.add("show");
+    } catch (error) { showError(error.message || "Network error. Please try again."); }
+    finally { button.disabled = false; button.textContent = "Create paste ↗"; }
+  });
+
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("shareUrl").value); $("copy").textContent = "Copied!"; setTimeout(()=>$("copy").textContent="Copy link",1400); }
+    catch { $("shareUrl").select(); document.execCommand("copy"); }
+  });
+  $("copyText").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("viewContent").textContent); $("copyText").textContent="Copied!"; setTimeout(()=>$("copyText").textContent="Copy text",1400); } catch {}
+  });
+  $("newPaste").addEventListener("click", () => { location.href = location.pathname; });
+
+  async function loadPaste(id) {
+    editor.classList.add("hidden"); viewer.classList.add("show");
+    $("viewTitle").textContent = "Loading paste…";
+    if (!apiReady()) return showError("The site owner has not configured the API URL.", $("viewError"));
+    try {
+      const response = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Paste not found.");
+      $("viewTitle").textContent = data.title || "Untitled paste";
+      $("viewContent").textContent = data.content;
+      $("viewMeta").textContent = `Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
+      document.title = `${data.title || "Paste"} — paste`;
+    } catch (error) { $("viewTitle").textContent = "Paste unavailable"; showError(error.message, $("viewError")); }
+  }
+  if (pasteId) loadPaste(pasteId);
+</script>
+</body>
+</html>
