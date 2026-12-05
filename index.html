@@ -71,6 +71,7 @@
 
   function detectAndHighlight(source, forcedLanguage = "auto") {
     if (!window.hljs) return null;
+    if (forcedLanguage === "text") return null;
     if (forcedLanguage !== "auto" && hljs.getLanguage(forcedLanguage)) {
       return { language: forcedLanguage, ...hljs.highlight(source, { language: forcedLanguage }) };
     }
@@ -170,6 +171,7 @@
   }
   const languageOptions = window.hljs ? hljs.listLanguages().sort() : [];
   for (const id of ["languageOverride", "viewLanguageOverride"]) {
+    const plain = document.createElement("option"); plain.value = "text"; plain.textContent = "Plain text"; $(id).appendChild(plain);
     for (const language of languageOptions) {
       const option = document.createElement("option"); option.value = language; option.textContent = language;
       $(id).appendChild(option);
@@ -277,8 +279,10 @@
   }
 
   async function openPaste(id) {
-    $("openBurnPaste").disabled = true;
-    $("openBurnPaste").textContent = "Opening…";
+    if (!$("burnGate").hidden) {
+      $("openBurnPaste").disabled = true;
+      $("openBurnPaste").textContent = "Opening…";
+    }
     try {
       const response = await fetch(`${API_BASE}/api/pastes/${encodeURIComponent(id)}`);
       const data = await response.json();
@@ -293,9 +297,14 @@
       $("viewMeta").textContent = `${data.burnAfterView ? "Burned after this view · " : ""}${lang} · Created ${new Date(data.createdAt).toLocaleString()} · ${data.content.length.toLocaleString()} characters`;
       document.title = `${data.title || "Paste"} — paste`;
     } catch (error) {
-      showError(error.message || "Paste unavailable.", $("burnError"));
-      $("openBurnPaste").disabled = false;
-      $("openBurnPaste").textContent = "Try opening again";
+      if ($("burnGate").hidden) {
+        $("viewTitle").textContent = "Paste unavailable";
+        showError(error.message || "Paste unavailable.", $("viewError"));
+      } else {
+        showError(error.message || "Paste unavailable.", $("burnError"));
+        $("openBurnPaste").disabled = false;
+        $("openBurnPaste").textContent = "Try opening again";
+      }
     }
   }
 
@@ -309,7 +318,7 @@
       if (!previewResponse.ok) throw new Error(preview.error || "Paste not found.");
       if (preview.burnAfterView) {
         $("burnGate").hidden = false;
-        $("openBurnPaste").addEventListener("click", () => openPaste(id), { once: true });
+        $("openBurnPaste").addEventListener("click", () => openPaste(id));
         $("cancelBurnPaste").addEventListener("click", () => {
           $("burnGate").hidden = true;
           $("viewTitle").textContent = "Paste left unopened";
