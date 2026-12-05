@@ -188,7 +188,7 @@
 
   $("authLogin").addEventListener("click", async () => {
     const code = $("authCode").value.trim(); $("authError").style.display = "none";
-    if (!/^\\d{6}$/.test(code)) return showError("Enter the six-digit code from your authenticator app.", $("authError"));
+    if (!/^\d{6}$/.test(code)) return showError("Enter the six-digit code from your authenticator app.", $("authError"));
     const button = $("authLogin"); button.disabled = true; button.textContent = "Checking…";
     try {
       const response = await fetch(API_BASE + "/api/auth/verify", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
